@@ -386,6 +386,7 @@ app.get('/api/config', (req, res) => {
       );
     }
   } catch (e) {
+    console.error('[config] Failed to read override:', e.message);
   }
 
   res.json({
@@ -528,6 +529,10 @@ app.get('/api/status', (req, res) => {
     'GET /api/providers',
     'GET /api/providers/:name',
     'GET /api/tmdb/list',
+    'GET /api/tmdb/search',
+    'GET /api/tmdb/movie/:id',
+    'GET /api/tmdb/tv/:id',
+    'GET /api/tmdb/tv/:id/season/:season',
     'GET /api/streams/:type/:tmdbId',
     'GET /api/streams/:provider/:type/:tmdbId',
     'POST /api/config',
@@ -635,6 +640,147 @@ app.get('/api/tmdb/list', async (req, res) => {
     res.status(502).json({
       success: false,
       error: 'TMDB_LIST_FAILED',
+      message: error.message
+    });
+  }
+});
+
+app.get('/api/tmdb/search', async (req, res) => {
+  const query = String(req.query.query || '').trim();
+
+  if (!query) {
+    return res.status(400).json({
+      success: false,
+      error: 'MISSING_QUERY'
+    });
+  }
+
+  const page = Math.max(
+    1,
+    Math.min(500, Number(req.query.page) || 1)
+  );
+
+  try {
+    const data = await fetchTmdb('search/multi', {
+      query,
+      page,
+      include_adult: false
+    });
+
+    const results = (data.results || []).filter(item =>
+      item.media_type === 'movie' ||
+      item.media_type === 'tv'
+    );
+
+    res.json({
+      success: true,
+      page: data.page || page,
+      totalPages: data.total_pages || 1,
+      results
+    });
+
+  } catch (error) {
+    console.error('[TMDB Search Error]', error.message);
+
+    res.status(502).json({
+      success: false,
+      error: 'TMDB_SEARCH_FAILED',
+      message: error.message
+    });
+  }
+});
+
+app.get('/api/tmdb/movie/:id', async (req, res) => {
+  const id = String(req.params.id || '').trim();
+
+  if (!/^\d+$/.test(id)) {
+    return res.status(400).json({
+      success: false,
+      error: 'INVALID_MOVIE_ID'
+    });
+  }
+
+  try {
+    const data = await fetchTmdb(
+      `movie/${encodeURIComponent(id)}`
+    );
+
+    res.json({
+      ...data,
+      success: true,
+      media_type: 'movie'
+    });
+
+  } catch (error) {
+    console.error('[TMDB Movie Error]', error.message);
+
+    res.status(502).json({
+      success: false,
+      error: 'TMDB_MOVIE_FAILED',
+      message: error.message
+    });
+  }
+});
+
+app.get('/api/tmdb/tv/:id', async (req, res) => {
+  const id = String(req.params.id || '').trim();
+
+  if (!/^\d+$/.test(id)) {
+    return res.status(400).json({
+      success: false,
+      error: 'INVALID_TV_ID'
+    });
+  }
+
+  try {
+    const data = await fetchTmdb(
+      `tv/${encodeURIComponent(id)}`
+    );
+
+    res.json({
+      ...data,
+      success: true,
+      media_type: 'tv'
+    });
+
+  } catch (error) {
+    console.error('[TMDB TV Error]', error.message);
+
+    res.status(502).json({
+      success: false,
+      error: 'TMDB_TV_FAILED',
+      message: error.message
+    });
+  }
+});
+
+app.get('/api/tmdb/tv/:id/season/:season', async (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const season = String(req.params.season || '').trim();
+
+  if (!/^\d+$/.test(id) || !/^\d+$/.test(season)) {
+    return res.status(400).json({
+      success: false,
+      error: 'INVALID_TV_OR_SEASON_ID'
+    });
+  }
+
+  try {
+    const data = await fetchTmdb(
+      `tv/${encodeURIComponent(id)}/season/${encodeURIComponent(season)}`
+    );
+
+    res.json({
+      ...data,
+      success: true
+    });
+
+  } catch (error) {
+    console.error('[TMDB Season Error]', error.message);
+
+    res.status(502).json({
+      success: false,
+      error: 'TMDB_SEASON_FAILED',
       message: error.message
     });
   }
@@ -942,6 +1088,10 @@ const server = app.listen(PORT, HOST, () => {
   console.log('  GET  /api/status');
   console.log('  GET  /api/providers');
   console.log('  GET  /api/tmdb/list');
+  console.log('  GET  /api/tmdb/search');
+  console.log('  GET  /api/tmdb/movie/:id');
+  console.log('  GET  /api/tmdb/tv/:id');
+  console.log('  GET  /api/tmdb/tv/:id/season/:season');
   console.log('  GET  /api/streams/:type/:id');
 
   if (
