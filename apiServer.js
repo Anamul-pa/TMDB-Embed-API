@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 
 const express = require('express');
@@ -31,7 +30,6 @@ const {
   processStreamsForProxy
 } = require('./proxy/proxyServer');
 
-const { resolveImdbId } = require('./utils/tmdb');
 const { applyFilters } = require('./utils/streamFilters');
 
 const app = express();
@@ -848,13 +846,9 @@ app.get('/api/streams/:type/:tmdbId', async (req, res) => {
   try {
     metrics.streamRequests++;
 
-    const tmdbType = type === 'movie' ? 'movie' : 'tv';
-
-    const imdbId = await resolveImdbId(tmdbType, tmdbId);
-
-    if (imdbId) {
-      metrics.tmdbToImdbLookups++;
-    }
+    // The provider registry uses TMDB IDs directly and does not consume imdbId.
+    // Skip this extra TMDB external_ids request (which can wait up to 15 seconds).
+    const imdbId = null;
 
     const selectedProviders = (
       config.defaultProviders.length
@@ -1000,13 +994,9 @@ app.get('/api/streams/:provider/:type/:tmdbId', async (req, res) => {
     metrics.providerCalls[prov.name] =
       (metrics.providerCalls[prov.name] || 0) + 1;
 
-    const tmdbType = type === 'movie' ? 'movie' : 'tv';
-
-    const imdbId = await resolveImdbId(tmdbType, tmdbId);
-
-    if (imdbId) {
-      metrics.tmdbToImdbLookups++;
-    }
+    // The provider registry uses TMDB IDs directly and does not consume imdbId.
+    // Skip this extra TMDB external_ids request (which can wait up to 15 seconds).
+    const imdbId = null;
 
     const t0 = Date.now();
 
